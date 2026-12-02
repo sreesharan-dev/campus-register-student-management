@@ -31,3 +31,12 @@ JUnit was **not** executed during Task 4 preparation because Maven was unavailab
 ## Limitations
 
 These tests used fictional/synthetic records and local HTTP. They do not prove that a public HTTPS URL exists. A live Render deployment, its external access, and environment variables must be checked after the service is created.
+## In-app database viewer
+
+Five JUnit tests passed on Java 17, including checks for the new viewer's pagination, joins, account-table metadata, and deletion of linked rows. Browser verification used Chromium and a temporary H2 file created by the previous release.
+
+- Signed in with the existing staff password and viewed all five table options. The staff account option returned column definitions.
+- Changed a fictional student's marks from 27/30 to 28/30 in one tab and read 28.00/30.00 in the Database tab. An attendance change also appeared on the next read.
+- Restarted the server and confirmed the saved marks again using both the viewer and the independent H2 SQL Shell.
+- Verified the viewer at a 320-pixel viewport, an empty search result, refusal of unauthenticated reads, rejection of writes, and access after sign-out.
+

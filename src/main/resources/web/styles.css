@@ -91,6 +91,13 @@ tbody tr:hover{background:#f9f9f2}
 .empty p{margin:6px 0 18px;font-size:14px}
 .empty .btn{margin:3px}
 .loading{padding:28px;color:var(--muted)}
+.db-intro{margin-top:12px;color:#e4ebdf}
+.db-scroll{overflow-x:auto}
+.db-scroll td,.db-scroll th{white-space:nowrap}
+.db-query{padding:14px 24px;border-top:1px solid var(--line)}
+.db-query summary{cursor:pointer;font-weight:600}
+.db-query pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;background:var(--paper);border-radius:6px}
+.db-query p{font-size:14px;color:var(--muted)}
 .miniroll,.mobile-label{display:none}
 .section-head{padding:20px 24px;border-bottom:1px solid var(--line)}
 .section-head h2{font-size:27px}

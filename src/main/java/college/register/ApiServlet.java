@@ -19,6 +19,7 @@ final class ApiServlet extends HttpServlet {
     private final Accounts accounts;
     private final StudentRepository students;
     private final AcademicRepository academics;
+    private final DatabaseViewer viewer;
     private final Map<String, Attempts> failures = new HashMap<>();
     private record Attempts(long until, int count) { }
 
@@ -26,6 +27,7 @@ final class ApiServlet extends HttpServlet {
         this.accounts = accounts;
         students = new StudentRepository(db);
         academics = new AcademicRepository(db);
+        viewer = new DatabaseViewer(db);
     }
 
     @Override protected void service(HttpServletRequest req, HttpServletResponse res) throws IOException {
@@ -90,6 +92,11 @@ final class ApiServlet extends HttpServlet {
         if (session == null || !Boolean.TRUE.equals(session.getAttribute("staff"))) throw new Problem(401, "Sign in to continue.");
         if (path.equals("/logout") && method.equals("POST")) { session.invalidate(); return Map.of("saved", true); }
         if (path.equals("/demo") && method.equals("POST")) { students.demo(); return Map.of("saved", true); }
+        if (path.equals("/database")) {
+            if (!method.equals("GET")) throw new Problem(405, "The database viewer is read-only.");
+            return viewer.read(param(req, "table", "students"), param(req, "roll", ""),
+                Input.integer(param(req, "page", "1"), "page", 1, Integer.MAX_VALUE));
+        }
         if (path.equals("/students")) {
             if (method.equals("GET")) return students.list(param(req, "q", ""), param(req, "department", ""), semester(req),
                 Input.integer(param(req, "page", "1"), "page", 1, Integer.MAX_VALUE));
