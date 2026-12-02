@@ -5,6 +5,7 @@ const main = $('#main');
 const editor = $('#editor');
 const directoryFilter = { q: '', department: '', semester: '0', page: 1 };
 const attendanceFilter = { date: '', department: '', semester: '0' };
+const databaseFilter = { table: 'students', roll: '', page: 1 };
 let session, profile, listing, view = '', viewSequence = 0, listSequence = 0;
 let formSubmit, searchTimer, noticeTimer;
 
@@ -147,6 +148,7 @@ $('#signout').onclick = async () => {
   try {
     await api('/logout','POST');
     directoryFilter.q = ''; directoryFilter.department = ''; directoryFilter.semester = '0'; directoryFilter.page = 1;
+    Object.assign(databaseFilter, {table: 'students', roll: '', page: 1});
     profile = listing = undefined;
     location.hash = 'directory';
     await start();
@@ -157,7 +159,7 @@ async function renderRoute() {
   if (!session?.signedIn) return;
   const hash = location.hash.slice(1);
   const student = /^student\/([1-9][0-9]*)$/.exec(hash);
-  view = student ? 'profile' : hash === 'attendance' ? 'attendance' : 'directory';
+  view = student ? 'profile' : ['attendance', 'database'].includes(hash) ? hash : 'directory';
   const seq = ++viewSequence;
   clearTimeout(searchTimer);
   if (editor.open && !$('#dialog-submit').disabled) editor.close();
@@ -165,9 +167,11 @@ async function renderRoute() {
     if (a.dataset.nav === (view === 'profile' ? 'directory' : view)) a.setAttribute('aria-current','page');
     else a.removeAttribute('aria-current');
   }
-  document.title = (view === 'profile' ? 'Student profile' : view === 'attendance' ? 'Attendance register' : 'Student directory') + ' · Campus Register';
+  const titles = {profile: 'Student profile', attendance: 'Attendance register', database: 'Database', directory: 'Student directory'};
+  document.title = titles[view] + ' · Campus Register';
   if (view === 'directory') { renderDirectory(); await loadDirectory(seq); }
   else if (view === 'attendance') { renderAttendance(); await loadAttendance(seq); }
+  else if (view === 'database') { renderDatabase(); await loadDatabase(seq); }
   else {
     main.innerHTML = '<p class="loading">Opening student profile…</p>';
     try {
@@ -234,6 +238,61 @@ async function loadDirectory(seq) {
       <div class="pager"><button class="btn secondary" data-action="prev" ${data.page === 1 ? 'disabled' : ''}>Previous</button>
       <button class="btn secondary" data-action="next" ${first + data.items.length > data.matches ? 'disabled' : ''}>Next</button></div></div>`;
   } catch (e) { if (seq === viewSequence && query === listSequence) $('#results').innerHTML = panelError(e); }
+}
+
+function renderDatabase() {
+  const tables = [['students','Students'], ['marks','Marks'], ['attendance','Attendance'],
+    ['departments','Departments'], ['staff_account','Staff account (columns only)']];
+  main.innerHTML = `<section class="hero"><h1>Database</h1><p class="db-intro">Read the records saved in this register’s H2 database.</p></section>
+    <section class="panel" aria-label="Database viewer"><form class="toolbar" id="database-form">
+    <label>Table<select name="table" aria-label="Table">${options(tables, databaseFilter.table)}</select></label>
+    <label class="search-label" id="db-roll-label">Roll number (optional)<input name="roll" type="search" maxlength="24" placeholder="e.g. CSE24-001" value="${esc(databaseFilter.roll)}"></label>
+    <button class="btn primary" type="submit">Show rows</button></form>
+    <div id="database-results" aria-live="polite"></div></section>`;
+  const form = $('#database-form');
+  const table = form.elements.table, roll = form.elements.roll;
+  function applyFilters() {
+    const supportsRoll = ['students', 'marks', 'attendance'].includes(table.value);
+    $('#db-roll-label').hidden = !supportsRoll;
+    roll.disabled = !supportsRoll;
+    if (!supportsRoll) roll.value = '';
+    const value = roll.value.trim();
+    if (table.value !== databaseFilter.table || value !== databaseFilter.roll) databaseFilter.page = 1;
+    Object.assign(databaseFilter, {table: table.value, roll: value});
+  }
+  applyFilters();
+  table.onchange = () => { applyFilters(); loadDatabase(viewSequence); };
+  form.onsubmit = event => { event.preventDefault(); applyFilters(); loadDatabase(viewSequence); };
+}
+
+async function loadDatabase(seq) {
+  const request = ++listSequence;
+  const target = $('#database-results');
+  target.innerHTML = '<p class="loading">Reading database…</p>';
+  try {
+    const data = await api('/database?' + new URLSearchParams(databaseFilter));
+    if (seq !== viewSequence || request !== listSequence) return;
+    databaseFilter.page = data.page;
+    const head = data.columns.map(column => `<th scope="col">${esc(column)}</th>`).join('');
+    const body = data.rows.map(row => '<tr>' + row.map(value => `<td>${esc(value)}</td>`).join('') + '</tr>').join('');
+    const first = (data.page - 1) * data.pageSize + 1;
+    const last = first + data.rows.length - 1;
+    const range = data.total ? `${first}–${last} of ${data.total}` : '0';
+    const empty = databaseFilter.roll ? 'No rows match this roll number.' : 'This table has no saved records yet.';
+    target.innerHTML = `<div class="db-scroll" tabindex="0" role="region" aria-label="Scrollable database table">
+      <table aria-label="${esc(databaseFilter.table)}"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+      ${data.total ? '' : `<p class="small-empty">${empty}</p>`}
+      <div class="table-footer"><span>${range} ${data.total === 1 ? 'row' : 'rows'}</span>
+      <div class="pager"><button class="btn secondary" type="button" data-db-page="-1" ${data.page === 1 ? 'disabled' : ''}>Previous</button>
+      <button class="btn secondary" type="button" data-db-page="1" ${last >= data.total ? 'disabled' : ''}>Next</button></div></div>
+      <details class="db-query"><summary>View SQL query</summary><pre><code>${esc(data.sql)}</code></pre>
+      <p>Parameter values in order: <code>${data.parameters.map(esc).join(', ')}</code></p></details>`;
+    for (const button of target.querySelectorAll('[data-db-page]')) {
+      button.onclick = () => { databaseFilter.page += Number(button.dataset.dbPage); loadDatabase(viewSequence); };
+    }
+  } catch (e) {
+    if (seq === viewSequence && request === listSequence) target.innerHTML = panelError(e);
+  }
 }
 
 function openStudent(student) {

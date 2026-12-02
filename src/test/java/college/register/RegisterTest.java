@@ -4,6 +4,7 @@ import com.google.gson.JsonObject;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.io.TempDir;
 import static org.junit.jupiter.api.Assertions.*;
@@ -21,6 +22,35 @@ class RegisterTest {
         academics = new AcademicRepository(db);
     }
     @AfterEach void close() { db.close(); }
+
+    @Test void databaseViewerShowsSavedMarksAndAttendance() throws Exception {
+        DatabaseViewer viewer = new DatabaseViewer(db);
+        assertEquals(0, viewer.read("students", "", 1).total());
+        students.demo();
+        var marks = viewer.read("marks", " cse24-001 ", 1);
+        assertEquals(List.of("CSE24-001", "Aarohi Reddy", "Advanced Java", "Practical 1", "27.00", "30.00"),
+            marks.rows().get(0));
+        assertEquals("Present", viewer.read("attendance", "CSE24-001", 1).rows().get(0).get(3));
+        long id = Long.parseLong(viewer.read("students", "CSE24-001", 1).rows().get(0).get(0));
+        students.delete(id, 1);
+        assertEquals(0, viewer.read("marks", "CSE24-001", 1).total());
+        assertEquals(0, viewer.read("attendance", "CSE24-001", 1).total());
+    }
+
+    @Test void databaseViewerPagesRowsAndShowsOnlyAccountColumnDefinitions() throws Exception {
+        DatabaseViewer viewer = new DatabaseViewer(db);
+        for (int i = 0; i < 27; i++)
+            students.save(null, new StudentRepository.Draft("CSE-" + i, "Sample " + i, "CSE", 3, "", "Active"), 0);
+        var first = viewer.read("students", "", 1);
+        var last = viewer.read("students", "", Integer.MAX_VALUE);
+        assertEquals(25, first.rows().size());
+        assertEquals(2, last.page());
+        assertEquals(2, last.rows().size());
+        assertEquals(27, last.total());
+        assertEquals(List.of("COLUMN_NAME", "DATA_TYPE"), viewer.read("staff_account", "", 1).columns());
+        assertEquals(3, viewer.read("staff_account", "", 1).total());
+        assertThrows(Problem.class, () -> viewer.read("unknown", "", 1));
+    }
 
     @Test void duplicateRollAndStaleEditsAreRejected() throws Exception {
         long id = students.save(null, draft, 0);

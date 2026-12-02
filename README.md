@@ -42,7 +42,17 @@ The app runs `src/main/resources/db/schema.sql` on startup. The live database is
 
 The app binds input to JDBC prepared statements. Foreign keys link each attendance entry and assessment to its student. A database constraint enforces `0 ≤ score ≤ maximum` and a positive maximum. When two users edit the same student or assessment, the edit version detects a stale save. Attendance writes compare the previously displayed state inside a transaction.
 
-**Inspect the database for your viva.** Stop the app and open a terminal in the project folder. Run the included H2 SQL Shell.
+### Show the database while Campus Register is running
+
+1. Sign in and choose **Database** in the top menu. Choose **Students**, **Marks**, **Attendance** or **Departments** to see saved rows. **Staff account (columns only)** displays the table structure.
+2. For a classroom demo, choose **Marks**, enter `CSE24-001` in **Roll number**, and click **Show rows**. With the optional demo records loaded, this shows Aarohi Reddy's 27.00 out of 30.00. For your own records, use a roll number from the directory.
+3. Expand **View SQL query** to see the SQL used for the result. Edit and save a mark in the student's profile, then open **Database** again or click **Show rows** in a second tab to read the updated value.
+
+**Use your existing local records.** Stop the running app with Ctrl+C once. Copy the updated `campus-register.jar` beside `run.bat` in your existing project folder and run it again. The app and the viewer share that installation's H2 data folder and staff login. If you set `CAMPUS_DATA_DIR`, use the same folder when starting the updated app. A hosted installation reads its own server-side database.
+
+![Saved assessment marks and their JDBC query in the Database tab](docs/screenshots/09_database_view.jpg)
+
+**Optional H2 SQL Shell.** For a separate terminal session, stop the app and run the included H2 SQL Shell from the project folder.
 
 ```sh
 java -cp lib/h2-2.5.252.jar org.h2.tools.Shell
